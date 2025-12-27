@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五年級數學「面積」進階挑戰版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chosen Palette: Sophisticated Slate & Emerald -->
+    <!-- Application Structure Plan: 
+        針對高成就學生設計的進階架構：
+        1. 公式複習：填空檢查機制，確保逆向推理的邏輯正確。
+        2. 逆向推理挑戰：根據面積求邊長，強化代數邏輯。
+        3. 高級校園設計師 (累積模式)：
+           - 修正了清單加入機制，允許持續累積多個區域。
+           - 將預算限制從「強制阻擋」改為「視覺警告」，允許先加入後優化。
+           - 面積目標 80 - 100 平方公尺，預算上限 25,000 元。
+           - 每次新增後自動清空數值，方便連續操作。
+        4. 全面使用「算式」標籤，無英文代數符號。
+        5. 保護機制：必須輸入答案後才能點擊查看詳細解題步驟。
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+        }
+        .nav-link {
+            @apply px-3 py-2 rounded-md text-sm font-medium text-stone-600 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer transition;
+        }
+        .nav-link.active {
+            @apply bg-emerald-600 text-white shadow-md;
+        }
+        .content-section {
+            @apply hidden;
+        }
+        .content-section.active {
+            @apply block;
+        }
+        .shape-display {
+            @apply relative w-full h-56 bg-white border border-stone-200 rounded-xl flex items-center justify-center shadow-inner;
+        }
+        .formula-card {
+            @apply bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg mb-6;
+        }
+        .formula-card.correct {
+            @apply bg-emerald-50 border-emerald-500;
+        }
+        .formula-input {
+            @apply w-20 border-b-2 border-stone-400 bg-transparent text-center focus:outline-none focus:border-emerald-500 font-bold text-emerald-800 mx-1;
+        }
+        canvas {
+            @apply max-w-full h-auto;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+
+    <header class="sticky top-0 z-20 bg-white/80 backdrop-blur-md shadow-sm">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex-shrink-0">
+                    <h1 class="text-xl font-extrabold text-emerald-800 tracking-tight">面積進階挑戰 <span class="text-xs font-normal text-stone-400">進階挑戰版</span></h1>
+                </div>
+                <div class="flex items-baseline space-x-1 sm:space-x-4">
+                    <a class="nav-link active" data-target="inverse">逆向推理挑戰</a>
+                    <a class="nav-link" data-target="application">高級校園設計師</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        
+        <!-- Section: Inverse Challenge (給面積求邊長) -->
+        <section id="inverse" class="content-section active">
+            <div class="mb-6">
+                <h2 class="text-3xl font-black text-emerald-900 mb-2">挑戰一：逆向推理練習</h2>
+                <p class="text-stone-500">掌握面積公式的逆向運算，請根據已知面積反推出遺失的長度。</p>
+            </div>
+
+            <div id="f-card" class="formula-card">
+                <p class="font-bold text-stone-700 mb-2">請先確認公式邏輯：</p>
+                <div class="flex items-center flex-wrap gap-y-2 text-sm">
+                    <span>(平行四邊形) 底 = 面積 ÷ </span>
+                    <input type="text" id="f-p" class="formula-input" placeholder="??">
+                    <span class="ml-4">(三角形) 高 = 面積 × 2 ÷ </span>
+                    <input type="text" id="f-t" class="formula-input" placeholder="??">
+                    <button id="f-check" class="ml-4 bg-amber-600 text-white px-3 py-1 rounded text-xs hover:bg-amber-700 transition">檢查邏輯</button>
+                </div>
+                <p id="f-msg" class="mt-2 text-xs hidden font-bold"></p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm space-y-8 border border-stone-100">
+                <div class="shape-display">
+                    <canvas id="inverse-canvas" width="400" height="180"></canvas>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-stone-50 p-4 rounded-xl space-y-4">
+                        <h3 class="font-bold text-stone-700 flex items-center">
+                            <span class="w-2 h-2 bg-emerald-500 rounded-full mr-2"></span>題目條件
+                        </h3>
+                        <div class="space-y-2 text-lg">
+                            <p>圖形：<span id="inv-q-type" class="font-bold text-emerald-700">--</span></p>
+                            <p>面積：<span id="inv-q-area" class="font-bold text-emerald-700">--</span> 平方公分</p>
+                            <p id="inv-q-dim-label">已知底：<span id="inv-q-dim" class="font-bold text-emerald-700">--</span> 公分</p>
+                        </div>
+                        <button id="inv-gen-btn" class="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition shadow-lg shadow-emerald-100">更換進階題</button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <label class="block font-bold text-stone-700" id="inv-ans-label">請輸入推算出的「高」 (公分)</label>
+                        <input type="number" id="inv-ans-input" class="w-full text-2xl p-3 border-2 border-stone-100 rounded-xl focus:ring-4 focus:ring-emerald-100 focus:border-emerald-500 outline-none transition" placeholder="?">
+                        
+                        <div class="flex space-x-3">
+                            <button id="inv-check-btn" class="flex-1 bg-stone-800 text-white py-3 rounded-xl font-bold hover:bg-black transition">檢查結果</button>
+                            <button id="inv-hint-btn" class="flex-1 bg-emerald-50 text-emerald-700 py-3 rounded-xl font-bold hover:bg-emerald-100 transition">看算式</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="inv-feedback" class="hidden p-4 rounded-xl text-center font-bold text-lg"></div>
+                
+                <div id="inv-steps" class="hidden bg-stone-50 p-6 border border-stone-200 rounded-xl relative shadow-inner">
+                    <div class="absolute -top-3 left-6 bg-stone-200 text-stone-600 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-widest">解題步驟</div>
+                    <p class="text-lg leading-relaxed" id="inv-step-content"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section: Pro Campus Designer (校園設計師) -->
+        <section id="application" class="content-section">
+            <div class="mb-6">
+                <h2 class="text-3xl font-black text-emerald-900 mb-2">高級校園設計師</h2>
+                <p class="text-stone-500">規劃專屬於你們的校園美化工程！目標總面積需達到 80 - 100 平方公尺，預算上限 25,000 元。</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-stone-100 space-y-6">
+                <!-- 目標儀表板 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-center shadow-sm">
+                        <p class="text-xs text-emerald-600 font-bold uppercase tracking-widest">面積目標</p>
+                        <p class="text-lg font-black text-emerald-900">80 - 100 m²</p>
+                    </div>
+                    <div class="p-4 bg-amber-50 rounded-xl border border-amber-100 text-center shadow-sm">
+                        <p class="text-xs text-amber-600 font-bold uppercase tracking-widest">預算上限</p>
+                        <p class="text-lg font-black text-amber-900">25,000 元</p>
+                    </div>
+                    <div class="p-4 bg-stone-50 rounded-xl border border-stone-200 text-center shadow-sm">
+                        <p class="text-xs text-stone-600 font-bold uppercase tracking-widest">任務核心</p>
+                        <p class="text-lg font-black text-stone-900">自由組合多區</p>
+                    </div>
+                </div>
+
+                <!-- 互動輸入區 -->
+                <div class="bg-stone-50 p-5 rounded-2xl grid grid-cols-1 md:grid-cols-2 gap-6 border border-stone-100">
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 mb-1">1. 選擇材質與單價</label>
+                            <select id="app-material" class="w-full p-2 border-stone-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-100 transition">
+                                <option value="草皮" data-price="300">🌿 草皮 (300元/m²)</option>
+                                <option value="高級木地板" data-price="900">🪵 高級木地板 (900元/m²)</option>
+                                <option value="透水磚" data-price="550">🧱 透水磚 (550元/m²)</option>
+                                <option value="耐磨地墊" data-price="400">🏃 耐磨地墊 (400元/m²)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 mb-1">2. 選擇圖形種類</label>
+                            <select id="app-shape" class="w-full p-2 border-stone-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-emerald-100 transition">
+                                <option value="parallelogram">平行四邊形</option>
+                                <option value="triangle">三角形</option>
+                                <option value="trapezoid">梯形</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="app-inputs" class="grid grid-cols-2 gap-3">
+                        <!-- 動態輸入欄位 -->
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row justify-between items-center bg-stone-100 p-4 rounded-xl gap-4 border border-stone-200">
+                    <div id="app-current-calc" class="text-stone-500 text-xs italic font-medium">
+                        算式預覽：等待輸入數值...
+                    </div>
+                    <button id="app-add-btn" class="bg-emerald-600 text-white px-8 py-3 rounded-full font-black hover:bg-emerald-700 shadow-xl shadow-emerald-100 transition active:scale-95">
+                        確認加入設計清單
+                    </button>
+                </div>
+
+                <!-- 設計清單報告 -->
+                <div class="mt-8">
+                    <div class="flex items-center justify-between mb-4 px-2">
+                        <h3 class="font-black text-stone-800 text-lg underline decoration-emerald-500 decoration-4 underline-offset-4">我的設計累積清單</h3>
+                        <button id="app-clear-btn" class="text-xs text-red-500 font-bold hover:underline">重啟全新設計</button>
+                    </div>
+                    <div class="overflow-hidden rounded-2xl border border-stone-100 shadow-sm bg-white min-h-[150px]">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-stone-50">
+                                <tr>
+                                    <th class="py-3 px-4 text-stone-500">材質</th>
+                                    <th class="py-3 px-4 text-stone-500">形狀</th>
+                                    <th class="py-3 px-4 text-right text-stone-500">面積(m²)</th>
+                                    <th class="py-3 px-4 text-right text-stone-500">小計(元)</th>
+                                    <th class="py-3 px-4"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="app-list-body">
+                                <!-- 清單項目 -->
+                            </tbody>
+                        </table>
+                        <div id="app-empty-msg" class="py-12 text-center text-stone-300 italic text-sm">
+                            目前尚未新增任何區域，請從上方選擇並加入。
+                        </div>
+                    </div>
+                    
+                    <!-- 統計數據 -->
+                    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div id="stat-area" class="p-6 bg-stone-900 text-white rounded-3xl text-center space-y-1 shadow-xl transition-all duration-300 border-4 border-transparent">
+                            <p class="text-stone-400 text-[10px] font-bold tracking-widest uppercase">總設計面積</p>
+                            <p id="app-total-area" class="text-4xl font-black">0.0 <span class="text-sm font-normal text-stone-500">m²</span></p>
+                            <p id="app-area-status" class="text-[10px] text-red-400 font-bold uppercase pt-2">尚未達標 (目標 80-100)</p>
+                        </div>
+                        <div id="stat-budget" class="p-6 bg-emerald-50 rounded-3xl text-center space-y-1 border border-emerald-100 shadow-sm transition-all duration-300">
+                            <p class="text-emerald-600 text-[10px] font-bold tracking-widest uppercase">預算使用進度</p>
+                            <p id="app-total-budget" class="text-4xl font-black text-emerald-900">0 <span class="text-sm font-normal text-emerald-600">元</span></p>
+                            <div class="w-full bg-emerald-200 h-2 rounded-full mt-4 overflow-hidden border border-emerald-100">
+                                <div id="app-budget-bar" class="bg-emerald-600 h-full w-0 transition-all duration-700 ease-out"></div>
+                            </div>
+                            <p id="app-budget-status" class="text-[10px] text-emerald-600 font-bold pt-1">剩餘預算：25,000 元</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 核心變數 ---
+            let myDesign = [];
+            const MAX_BUDGET = 25000;
+
+            // --- 導覽邏輯 ---
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('.content-section');
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    const target = link.dataset.target;
+                    navLinks.forEach(l => l.classList.remove('active'));
+                    link.classList.add('active');
+                    sections.forEach(s => s.classList.toggle('active', s.id === target));
+                    
+                    if(target === 'inverse') generateInverseProblem();
+                    if(target === 'application') updateAppInputs();
+                });
+            });
+
+            // --- 公式檢查邏輯 ---
+            document.getElementById('f-check').addEventListener('click', () => {
+                const fP = document.getElementById('f-p').value.trim();
+                const fT = document.getElementById('f-t').value.trim();
+                const msg = document.getElementById('f-msg');
+                const card = document.getElementById('f-card');
+
+                if (fP === '高' && fT === '底') {
+                    card.classList.add('correct');
+                    msg.textContent = '正確！掌握逆向邏輯是成為數學高手的關鍵。';
+                    msg.classList.remove('hidden', 'text-red-600');
+                    msg.classList.add('text-emerald-600');
+                } else {
+                    card.classList.remove('correct');
+                    msg.textContent = '邏輯有誤，請再思考面積還原的順序。';
+                    msg.classList.remove('hidden', 'text-emerald-600');
+                    msg.classList.add('text-red-600');
+                }
+            });
+
+            // --- 輔助：輸入檢查 ---
+            function checkInputted(inputId, fbId) {
+                const val = document.getElementById(inputId).value.trim();
+                if (val === "") {
+                    const fb = document.getElementById(fbId);
+                    fb.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700');
+                    fb.classList.add('bg-amber-100', 'text-amber-700');
+                    fb.textContent = '⚠️ 請先輸入你的答案，才能查看詳細算式步驟！';
+                    return false;
+                }
+                return true;
+            }
+
+            // --- 逆向推理區邏輯 ---
+            let invData = { type: '', area: 0, known: 0, target: 0, label: '' };
+            const invCanvas = document.getElementById('inverse-canvas');
+            const invCtx = invCanvas.getContext('2d');
+
+            function generateInverseProblem() {
+                const isTriangle = Math.random() > 0.5;
+                invData.type = isTriangle ? '三角形' : '平行四邊形';
+                
+                const dim1 = Math.floor(Math.random() * 12) + 6; // 底
+                const dim2 = Math.floor(Math.random() * 10) + 4; // 高
+                
+                invData.area = isTriangle ? (dim1 * dim2 / 2) : (dim1 * dim2);
+                invData.known = dim1;
+                invData.target = dim2;
+                invData.label = '高';
+
+                document.getElementById('inv-q-type').textContent = invData.type;
+                document.getElementById('inv-q-area').textContent = invData.area;
+                document.getElementById('inv-q-dim').textContent = invData.known;
+                document.getElementById('inv-ans-label').textContent = `請輸入推算出的「${invData.label}」 (公分)`;
+                document.getElementById('inv-feedback').classList.add('hidden');
+                document.getElementById('inv-steps').classList.add('hidden');
+                document.getElementById('inv-ans-input').value = '';
+
+                invCtx.clearRect(0, 0, invCanvas.width, invCanvas.height);
+                invCtx.strokeStyle = '#065f46';
+                invCtx.fillStyle = isTriangle ? '#eff6ff' : '#ecfdf5';
+                invCtx.lineWidth = 2;
+                
+                const startX = 130, startY = 40;
+                const drawB = dim1 * 12, drawH = dim2 * 12;
+
+                if (isTriangle) {
+                    invCtx.beginPath();
+                    invCtx.moveTo(startX + drawB/2, startY);
+                    invCtx.lineTo(startX + drawB, startY + drawH);
+                    invCtx.lineTo(startX, startY + drawH);
+                    invCtx.closePath();
+                    invCtx.fill(); invCtx.stroke();
+                } else {
+                    const offset = 30;
+                    invCtx.beginPath();
+                    invCtx.moveTo(startX + offset, startY);
+                    invCtx.lineTo(startX + offset + drawB, startY);
+                    invCtx.lineTo(startX + drawB, startY + drawH);
+                    invCtx.lineTo(startX, startY + drawH);
+                    invCtx.closePath();
+                    invCtx.fill(); invCtx.stroke();
+                }
+
+                invCtx.fillStyle = '#111827';
+                invCtx.font = 'bold 16px Arial';
+                invCtx.fillText(`面積: ${invData.area}`, 20, 100);
+                invCtx.fillText(`底: ${invData.known}`, startX + drawB/3, startY + drawH + 20);
+                invCtx.fillText(`高: ?`, startX - 45, startY + drawH/2);
+            }
+
+            document.getElementById('inv-gen-btn').addEventListener('click', generateInverseProblem);
+            document.getElementById('inv-check-btn').addEventListener('click', () => {
+                const userAns = parseFloat(document.getElementById('inv-ans-input').value);
+                const fb = document.getElementById('inv-feedback');
+                fb.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700', 'bg-amber-100', 'text-amber-700');
+                if (userAns === invData.target) {
+                    fb.textContent = '🌟 太出色了！逆向思維完全正確。';
+                    fb.classList.add('bg-green-100', 'text-green-700');
+                } else {
+                    fb.textContent = '計算結果不太對，再試著從公式反向思考。';
+                    fb.classList.add('bg-red-100', 'text-red-700');
+                }
+            });
+            document.getElementById('inv-hint-btn').addEventListener('click', () => {
+                if (!checkInputted('inv-ans-input', 'inv-feedback')) return;
+                const steps = document.getElementById('inv-steps');
+                const content = document.getElementById('inv-step-content');
+                steps.classList.remove('hidden');
+                if (invData.type === '三角形') {
+                    content.innerHTML = `
+                        1. 已知三角形面積 = (底 × 高) ÷ 2<br>
+                        2. 逆向運算 (將面積乘回 2)：${invData.area} × 2 = ${invData.area * 2}<br>
+                        3. 算式：高 = ${invData.area * 2} ÷ ${invData.known} = <span class="font-black text-emerald-700">${invData.target}</span> 公分
+                    `;
+                } else {
+                    content.innerHTML = `
+                        1. 已知平行四邊形面積 = 底 × 高<br>
+                        2. 算式：高 = ${invData.area} ÷ ${invData.known} = <span class="font-black text-emerald-700">${invData.target}</span> 公分
+                    `;
+                }
+            });
+
+            // --- 校園設計師專區邏輯 ---
+            const appMaterial = document.getElementById('app-material');
+            const appShape = document.getElementById('app-shape');
+            const appInputs = document.getElementById('app-inputs');
+            const appCurrentCalc = document.getElementById('app-current-calc');
+            const appAddBtn = document.getElementById('app-add-btn');
+            const appListBody = document.getElementById('app-list-body');
+            const appEmptyMsg = document.getElementById('app-empty-msg');
+            const appTotalAreaEl = document.getElementById('app-total-area');
+            const appTotalBudgetEl = document.getElementById('app-total-budget');
+            const appBudgetBar = document.getElementById('app-budget-bar');
+            const appAreaStatus = document.getElementById('app-area-status');
+            const appBudgetStatus = document.getElementById('app-budget-status');
+            const statAreaBox = document.getElementById('stat-area');
+
+            function updateAppInputs() {
+                const shape = appShape.value;
+                let html = '';
+                if (shape === 'parallelogram' || shape === 'triangle') {
+                    html = `
+                        <div class="col-span-1">
+                            <label class="block text-[10px] font-black uppercase text-stone-400">底 (公尺)</label>
+                            <input type="number" id="app-val-1" class="app-val-input w-full border-b border-stone-300 bg-transparent text-sm p-1 focus:border-emerald-500 outline-none transition" value="0">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="block text-[10px] font-black uppercase text-stone-400">高 (公尺)</label>
+                            <input type="number" id="app-val-2" class="app-val-input w-full border-b border-stone-300 bg-transparent text-sm p-1 focus:border-emerald-500 outline-none transition" value="0">
+                        </div>
+                    `;
+                } else if (shape === 'trapezoid') {
+                    html = `
+                        <div class="col-span-1">
+                            <label class="block text-[10px] font-black uppercase text-stone-400">上底 (公尺)</label>
+                            <input type="number" id="app-val-1" class="app-val-input w-full border-b border-stone-300 bg-transparent text-sm p-1 focus:border-emerald-500 outline-none transition" value="0">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="block text-[10px] font-black uppercase text-stone-400">下底 (公尺)</label>
+                            <input type="number" id="app-val-2" class="app-val-input w-full border-b border-stone-300 bg-transparent text-sm p-1 focus:border-emerald-500 outline-none transition" value="0">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-black uppercase text-stone-400">高 (公尺)</label>
+                            <input type="number" id="app-val-3" class="app-val-input w-full border-b border-stone-300 bg-transparent text-sm p-1 focus:border-emerald-500 outline-none transition" value="0">
+                        </div>
+                    `;
+                }
+                appInputs.innerHTML = html;
+                appInputs.querySelectorAll('input').forEach(i => i.addEventListener('input', updateCurrentCalc));
+                updateCurrentCalc();
+            }
+
+            function updateCurrentCalc() {
+                const shape = appShape.value;
+                const v1 = parseFloat(document.getElementById('app-val-1')?.value) || 0;
+                const v2 = parseFloat(document.getElementById('app-val-2')?.value) || 0;
+                const v3 = parseFloat(document.getElementById('app-val-3')?.value) || 0;
+                
+                let area = 0;
+                let steps = '';
+                if (shape === 'parallelogram') {
+                    area = v1 * v2;
+                    steps = `算式預覽：${v1} × ${v2} = ${area} m²`;
+                } else if (shape === 'triangle') {
+                    area = (v1 * v2) / 2;
+                    steps = `算式預覽：(${v1} × ${v2}) ÷ 2 = ${area} m²`;
+                } else if (shape === 'trapezoid') {
+                    area = ((v1 + v2) * v3) / 2;
+                    steps = `算式預覽：(${v1} + ${v2}) × ${v3} ÷ 2 = ${area} m²`;
+                }
+                appCurrentCalc.textContent = steps;
+                return area;
+            }
+
+            appAddBtn.addEventListener('click', () => {
+                const material = appMaterial.value;
+                const price = parseInt(appMaterial.selectedOptions[0].dataset.price);
+                const area = updateCurrentCalc();
+                
+                if (area <= 0) {
+                    alert('面積必須大於 0 平方公尺才能加入清單喔！');
+                    return;
+                }
+
+                // 創建項目
+                const item = {
+                    material: material,
+                    shapeName: appShape.selectedOptions[0].text,
+                    area: area,
+                    cost: area * price,
+                    id: Date.now()
+                };
+
+                myDesign.push(item);
+                renderDesignList();
+                
+                // 重置輸入
+                document.querySelectorAll('.app-val-input').forEach(input => input.value = 0);
+                updateCurrentCalc();
+            });
+
+            function renderDesignList() {
+                appListBody.innerHTML = '';
+                let totalArea = 0;
+                let totalBudget = 0;
+
+                if (myDesign.length === 0) {
+                    appEmptyMsg.classList.remove('hidden');
+                } else {
+                    appEmptyMsg.classList.add('hidden');
+                }
+
+                myDesign.forEach((item) => {
+                    totalArea += item.area;
+                    totalBudget += item.cost;
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-b group hover:bg-stone-50 transition';
+                    tr.innerHTML = `
+                        <td class="py-3 px-4 font-bold text-stone-700">${item.material}</td>
+                        <td class="py-3 px-4 text-stone-400 text-xs">${item.shapeName}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold">${item.area.toFixed(1)}</td>
+                        <td class="py-3 px-4 text-right font-black text-emerald-700">${Math.round(item.cost).toLocaleString()}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="deleteDesignItem(${item.id})" class="text-stone-300 hover:text-red-500 transition active:scale-90 px-2">✕</button>
+                        </td>
+                    `;
+                    appListBody.appendChild(tr);
+                });
+
+                appTotalAreaEl.innerHTML = `${totalArea.toFixed(1)} <span class="text-sm font-normal text-stone-500">m²</span>`;
+                appTotalBudgetEl.innerHTML = `${Math.round(totalBudget).toLocaleString()} <span class="text-sm font-normal text-emerald-600">元</span>`;
+                
+                const budgetPercent = Math.min((totalBudget / MAX_BUDGET) * 100, 100);
+                appBudgetBar.style.width = `${budgetPercent}%`;
+                
+                if (totalBudget > MAX_BUDGET) {
+                    appBudgetBar.classList.remove('bg-emerald-600');
+                    appBudgetBar.classList.add('bg-red-500');
+                    appBudgetStatus.textContent = `❌ 預算超支：已超出 ${(totalBudget - MAX_BUDGET).toLocaleString()} 元`;
+                    appBudgetStatus.className = 'text-[10px] text-red-500 font-bold pt-1';
+                } else {
+                    appBudgetBar.classList.remove('bg-red-500');
+                    appBudgetBar.classList.add('bg-emerald-600');
+                    appBudgetStatus.textContent = `剩餘預算：${(MAX_BUDGET - totalBudget).toLocaleString()} 元`;
+                    appBudgetStatus.className = 'text-[10px] text-emerald-600 font-bold pt-1';
+                }
+
+                if (totalArea >= 80 && totalArea <= 100) {
+                    appAreaStatus.textContent = '✅ 目標達成：面積完美符合 (80-100m²)！';
+                    appAreaStatus.className = 'text-[10px] text-emerald-400 font-bold uppercase pt-2 animate-pulse';
+                    statAreaBox.classList.add('ring-4', 'ring-emerald-500');
+                } else if (totalArea < 80) {
+                    appAreaStatus.textContent = `尚未達標 (目前 ${totalArea.toFixed(1)} m²)`;
+                    appAreaStatus.className = 'text-[10px] text-red-400 font-bold uppercase pt-2';
+                    statAreaBox.classList.remove('ring-4', 'ring-emerald-500');
+                } else {
+                    appAreaStatus.textContent = `❌ 超過範圍 (目前 ${totalArea.toFixed(1)} m²)`;
+                    appAreaStatus.className = 'text-[10px] text-amber-500 font-bold uppercase pt-2';
+                    statAreaBox.classList.remove('ring-4', 'ring-emerald-500');
+                }
+            }
+
+            window.deleteDesignItem = (id) => {
+                myDesign = myDesign.filter(i => i.id !== id);
+                renderDesignList();
+            };
+
+            document.getElementById('app-clear-btn').addEventListener('click', () => {
+                if(myDesign.length > 0) {
+                    myDesign = [];
+                    renderDesignList();
+                }
+            });
+
+            appShape.addEventListener('change', updateAppInputs);
+            appMaterial.addEventListener('change', updateCurrentCalc);
+
+            generateInverseProblem();
+            updateAppInputs();
+        });
+    </script>
+</body>
+</html>
