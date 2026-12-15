@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>面積特務：校園改造任務</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{
+      --ink:#1f2a37; --brand:#0f766e; --brand2:#34d399; --gold:#f59e0b; --bg1:#0b2a4a; --bg2:#123b5a;
+    }
+    *{box-sizing:border-box}
+    body { font-family: "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x:hidden; }
+    .game-bg{
+      background:
+        radial-gradient(circle at 10% 10%, rgba(255,255,255,.18) 0 2px, transparent 3px) 0 0/120px 120px,
+        radial-gradient(circle at 70% 30%, rgba(255,255,255,.12) 0 2px, transparent 3px) 0 0/160px 160px,
+        linear-gradient(180deg, #7dd3fc 0%, #93c5fd 22%, #86efac 22%, #86efac 28%, #6ee7b7 28%, #34d399 100%);
+      min-height:100vh;
+    }
+    .cloud{position:absolute; background:#fff; border-radius:999px; filter:drop-shadow(0 6px 0 rgba(0,0,0,.05)); opacity:.85}
+    .cloud:before,.cloud:after{content:""; position:absolute; background:#fff; border-radius:999px;}
+    .cloud:before{width:50%;height:100%;left:10%;top:-35%}
+    .cloud:after{width:35%;height:70%;right:12%;top:-25%}
+    .screen { display: none; }
+    .screen.active { display: block; animation: screenIn .35s ease-out; }
+    @keyframes screenIn{from{opacity:0; transform:translateY(10px) scale(.995)} to{opacity:1; transform:translateY(0) scale(1)}}
+    .nav-btn { padding:.7rem 1rem; border-radius:14px; font-weight:900; font-size:.9rem; transition:all .15s; border:3px solid rgba(0,0,0,.08); box-shadow:0 4px 0 rgba(0,0,0,.12); transform:translateY(0); background:#fff7ed; color:#7c2d12; }
+    .nav-btn:hover{transform:translateY(-1px)}
+    .nav-btn:active{transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,.12);}
+    .nav-btn.active { background:#f59e0b; color:#422006; }
+    .nav-btn.locked { opacity:.6; filter:saturate(.5); cursor:not-allowed; }
+    .card { background:#fffefb; border-radius:24px; border:4px solid #e7e5e4; box-shadow:0 10px 0 rgba(0,0,0,.06), 0 18px 30px rgba(0,0,0,.06); }
+    .panel-title{display:inline-flex; align-items:center; gap:.5rem; background:#fff; border:3px solid #fde68a; color:#78350f; padding:.35rem .8rem; border-radius:999px; font-weight:900; font-size:.8rem; box-shadow:0 3px 0 rgba(0,0,0,.06);}
+    .pill { display:inline-flex; align-items:center; padding:.45rem .8rem; border-radius:999px; font-size:.78rem; font-weight:900; border:2px solid rgba(0,0,0,.06); box-shadow:0 2px 0 rgba(0,0,0,.05); }
+    .pop { animation: pop .28s ease-out; }
+    @keyframes pop { 0%{transform:scale(.96);opacity:.5} 60%{transform:scale(1.02)} 100%{transform:scale(1);opacity:1} }
+    .shake { animation: shake .35s ease-in-out; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+    .confetti { position: fixed; top:-10px; width:10px; height:14px; z-index: 100; pointer-events:none; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity:.9; } }
+    .heart { transition: transform .2s, filter .2s; display:inline-block; font-size:1.4rem; filter: drop-shadow(0 2px 0 rgba(0,0,0,.1)); }
+    .heart.lost { filter: grayscale(1) opacity(.25); transform: scale(.8); }
+    .progress-fill { transition: width .45s ease; }
+    .zone-block { transition: all .3s ease; min-height: 34px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:#1f2937; border-radius:10px; padding:6px 8px; border:2px solid rgba(255,255,255,.7); box-shadow:0 3px 0 rgba(0,0,0,.06); }
+    input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    .btn-game{border:3px solid rgba(0,0,0,.12); box-shadow:0 5px 0 rgba(0,0,0,.15); transition:all .12s; font-weight:900;}
+    .btn-game:hover{transform:translateY(-1px)}
+    .btn-game:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.15);}
+    .btn-game:disabled{opacity:.55; cursor:not-allowed; transform:none; box-shadow:0 3px 0 rgba(0,0,0,.1);}
+    .hud-box{background:rgba(255,255,255,.92); border:3px solid rgba(0,0,0,.08); border-radius:18px; box-shadow:0 6px 0 rgba(0,0,0,.06);}
+    .map-node{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;border:3px solid rgba(0,0,0,.12);box-shadow:0 4px 0 rgba(0,0,0,.1);background:#fff;color:#78716c}
+    .map-node.done{background:#34d399;color:#064e3b}
+    .map-node.current{background:#f59e0b;color:#422006; transform:scale(1.12);}
+    .map-node.lock{background:#e5e7eb;color:#9ca3af}
+    .map-line{flex:1;height:8px;background:#d6d3d1;border-radius:999px;min-width:10px}
+    .map-line.done{background:#34d399}
+    .banner-title{ text-shadow: 3px 3px 0 rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.12); }
+    .floaty{animation: floaty 3s ease-in-out infinite;}
+    @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+    .sparkle{position:absolute; animation: sparkle 2.2s ease-in-out infinite;}
+    @keyframes sparkle{0%,100%{transform:scale(.8);opacity:.4}50%{transform:scale(1.2);opacity:1}}
+    .mission-badge{background:linear-gradient(180deg,#fde68a,#f59e0b); color:#78350f; border:3px solid #b45309; box-shadow:0 4px 0 rgba(0,0,0,.15);}
+    .quest-card{background:linear-gradient(180deg,#ffffff,#f8fafc); border:3px solid #dbeafe; border-radius:20px;}
+    .stat-card{border-radius:22px; border:3px solid rgba(0,0,0,.06); box-shadow:0 6px 0 rgba(0,0,0,.05);}
+  </style>
+</head>
+<body class="game-bg text-stone-800 min-h-screen">
+  <div id="confetti-root"></div>
+
+  <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+    <div class="cloud" style="width:180px;height:60px;top:70px;left:3%"></div>
+    <div class="cloud" style="width:140px;height:48px;top:110px;right:8%"></div>
+    <div class="cloud" style="width:120px;height:42px;top:40px;right:35%;opacity:.6"></div>
+    <div class="sparkle" style="top:18%;left:12%;font-size:22px;">✦</div>
+    <div class="sparkle" style="top:25%;right:18%;font-size:18px;animation-delay:.6s;">✦</div>
+    <div class="sparkle" style="top:12%;right:40%;font-size:14px;animation-delay:1.2s;">★</div>
+  </div>
+
+  <header class="sticky top-0 z-40 px-3 pt-3">
+    <div class="max-w-6xl mx-auto hud-box px-4 py-3">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex items-center gap-3">
+          <div class="floaty w-14 h-14 rounded-2xl flex items-center justify-center text-3xl mission-badge">📐</div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-xl md:text-3xl font-black text-emerald-900 tracking-tight banner-title">面積特務：校園改造任務</h1>
+              <span class="pill bg-rose-100 text-rose-700">MISSION MODE</span>
+            </div>
+            <p class="text-xs md:text-sm text-stone-600 font-bold">破解面積密碼 ➜ 解鎖設計所 ➜ 打造夢想校園！</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="pill bg-amber-100 text-amber-900">⭐ 星星 <span id="hud-stars" class="ml-1 text-base">0</span></div>
+          <div class="pill bg-emerald-100 text-emerald-900">🏆 分數 <span id="hud-score" class="ml-1 text-base">0</span></div>
+          <div class="pill bg-sky-100 text-sky-900">🎖️ 稱號 <span id="hud-rank" class="ml-1">見習特務</span></div>
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button id="nav-mission1" class="nav-btn active" data-screen="mission1">🕵️ 任務一：密碼解鎖</button>
+        <button id="nav-mission2" class="nav-btn locked" data-screen="mission2">🏗️ 任務二：校園設計所 🔒</button>
+        <button id="nav-brief" class="nav-btn" data-screen="brief">📘 任務說明</button>
+      </div>
+    </div>
+  </header>
+  <main class="relative z-10 max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div class="card p-4 md:p-5 bg-gradient-to-r from-amber-50 via-white to-emerald-50 overflow-hidden relative">
+      <div class="absolute -right-4 -bottom-4 text-8xl opacity-10 rotate-12">🏫</div>
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div class="text-5xl md:text-6xl floaty">🧑‍🚀</div>
+          <div>
+            <div class="panel-title mb-2">特務總部廣播</div>
+            <p id="hero-text" class="text-stone-700 font-bold text-sm md:text-base">特務，新人報到！先完成 <span class="text-emerald-700">5 道面積密碼</span>，才能取得校園改造資格。</p>
+          </div>
+        </div>
+        <div class="bg-white/90 border-3 border-stone-200 rounded-2xl p-3 min-w-[240px] shadow-sm" style="border-width:3px">
+          <div class="text-xs font-black text-stone-500 mb-2">🗺️ 任務地圖</div>
+          <div class="flex items-center gap-2">
+            <div id="map-node-1" class="map-node current">1</div>
+            <div id="map-line" class="map-line"></div>
+            <div id="map-node-2" class="map-node lock">2</div>
+          </div>
+          <div class="mt-2 text-xs font-bold text-stone-600" id="map-label">目前進度：挑戰任務一</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mission Brief -->
+    <section id="screen-brief" class="screen">
+      <div class="card p-6 md:p-8">
+        <h2 class="text-2xl font-black text-emerald-900 mb-2">🗂️ 任務說明</h2>
+        <p class="text-stone-600 mb-6">你是「面積特務小隊」的新人。要取得校園改造權，你必須先完成兩項挑戰。</p>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-emerald-50 border-2 border-emerald-100 rounded-xl p-5">
+            <div class="text-lg font-black text-emerald-900 mb-2">🕵️ 任務一：密碼解鎖</div>
+            <ul class="text-sm text-stone-700 space-y-2 list-disc list-inside">
+              <li>共 5 關，題目會越來越進階。</li>
+              <li>根據 <b>面積</b> 反推出缺少的邊長。</li>
+              <li>你有 <b>3 顆愛心</b>，答錯會扣愛心。</li>
+              <li>連續答對可獲得 <b>連擊加分</b>。</li>
+              <li>拿到 <b>3 顆星以上</b> 才能解鎖任務二。</li>
+            </ul>
+          </div>
+          <div class="bg-amber-50 border-2 border-amber-100 rounded-xl p-5">
+            <div class="text-lg font-black text-amber-900 mb-2">🏗️ 任務二：校園設計所</div>
+            <ul class="text-sm text-stone-700 space-y-2 list-disc list-inside">
+              <li>你是校園設計師，要規劃美化區域。</li>
+              <li>總面積目標：<b>80 - 100 m²</b>。</li>
+              <li>預算上限：<b>25,000 元</b>。</li>
+              <li>滿足合約條件，提交後可獲得評級 S/A/B。</li>
+              <li>用最聰明的組合拿到最高分！</li>
+            </ul>
+          </div>
+        </div>
+        <div class="mt-6">
+          <button class="btn-game px-5 py-3 rounded-xl bg-emerald-500 text-white hover:bg-emerald-400" onclick="showScreen('mission1')">🚀 開始任務一</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mission 1 -->
+    <section id="screen-mission1" class="screen active">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+          <div class="card p-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="pill bg-emerald-100 text-emerald-800">任務一</span>
+                  <span id="m1-level-name" class="text-sm font-bold text-stone-500">第 1 關 / 5</span>
+                </div>
+                <h2 class="text-2xl font-black text-emerald-900">密碼解鎖：逆向推理</h2>
+                <p class="text-sm text-stone-500 mt-1">根據已知面積，推算出缺少的長度，解開本關密碼。</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="text-right">
+                  <div class="text-xs text-stone-500 font-bold">愛心</div>
+                  <div id="m1-hearts" class="text-xl tracking-wide">
+                    <span class="heart">❤️</span><span class="heart">❤️</span><span class="heart">❤️</span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-stone-500 font-bold">連擊</div>
+                  <div id="m1-combo" class="text-xl font-black text-amber-500">x1</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-5 bg-white/80 border-2 border-stone-200 rounded-2xl p-4">
+              <div class="flex justify-between text-xs font-black text-stone-500 mb-2">
+                <span>🗺️ 關卡地圖</span>
+                <span id="m1-progress-text">0 / 5</span>
+              </div>
+              <div class="flex items-center gap-2 mb-3" id="m1-level-map">
+                <div class="map-node current" data-node="1">1</div><div class="map-line" data-line="1"></div>
+                <div class="map-node lock" data-node="2">2</div><div class="map-line" data-line="2"></div>
+                <div class="map-node lock" data-node="3">3</div><div class="map-line" data-line="3"></div>
+                <div class="map-node lock" data-node="4">4</div><div class="map-line" data-line="4"></div>
+                <div class="map-node lock" data-node="5">5</div>
+              </div>
+              <div class="w-full h-4 bg-stone-100 rounded-full overflow-hidden border-2 border-stone-200">
+                <div id="m1-progress" class="progress-fill h-full rounded-full" style="width:0%; background: linear-gradient(90deg,#34d399,#f59e0b);"></div>
+              </div>
+            </div>
+
+            <div id="m1-card" class="quest-card rounded-2xl p-5 pop relative overflow-hidden">
+              <div class="absolute -right-3 -top-3 text-6xl opacity-10">🔐</div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                  <span id="m1-difficulty" class="pill bg-sky-100 text-sky-800">入門</span>
+                  <span id="m1-shape-pill" class="pill bg-emerald-100 text-emerald-800">平行四邊形</span>
+                </div>
+                <div id="m1-reward" class="text-xs font-bold text-amber-600">本關獎勵：+100</div>
+              </div>
+
+              <div class="grid md:grid-cols-2 gap-5 items-stretch">
+                <div class="bg-sky-50 rounded-2xl border-3 border-sky-100 p-3 flex items-center justify-center min-h-[240px] relative" style="border-width:3px">
+                  <div class="absolute top-2 left-2 pill bg-white text-sky-700 text-[10px]">SCAN 掃描中</div>
+                  <canvas id="m1-canvas" width="420" height="240" class="max-w-full h-auto"></canvas>
+                </div>
+                <div class="space-y-4">
+                  <div class="bg-white rounded-xl border-2 border-stone-200 p-4">
+                    <div class="text-xs font-black text-stone-400 uppercase tracking-widest mb-2">已知線索</div>
+                    <div class="space-y-2 text-base">
+                      <p>圖形：<span id="m1-type" class="font-black text-emerald-700">--</span></p>
+                      <p>面積：<span id="m1-area" class="font-black text-emerald-700">--</span> <span class="text-stone-500 text-sm">平方公分</span></p>
+                      <p><span id="m1-known-label">已知底</span>：<span id="m1-known" class="font-black text-emerald-700">--</span> <span class="text-stone-500 text-sm">公分</span></p>
+                    </div>
+                  </div>
+
+                  <div class="bg-amber-50 border-2 border-amber-100 rounded-xl p-4">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="text-xs font-black text-amber-700 uppercase tracking-widest">💡 公式提示</div>
+                      <button id="m1-toggle-hint" class="text-xs font-bold text-amber-700 underline">顯示/隱藏</button>
+                    </div>
+                    <p id="m1-hint" class="text-sm text-amber-900 mt-2 hidden">平行四邊形：面積 = 底 × 高，所以 高 = 面積 ÷ 底</p>
+                  </div>
+
+                  <div>
+                    <label id="m1-answer-label" class="block font-bold text-stone-700 mb-2">請輸入推算出的「高」(公分)</label>
+                    <div class="flex gap-2">
+                      <input id="m1-answer" type="number" class="w-full text-2xl p-3 border-2 border-stone-200 rounded-xl focus:ring-4 focus:ring-emerald-100 focus:border-emerald-500 outline-none" placeholder="?" />
+                      <button id="m1-submit" class="btn-game px-5 py-3 rounded-xl bg-amber-400 text-amber-950 hover:bg-amber-300 whitespace-nowrap">🔓 解鎖</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="m1-feedback" class="hidden mt-4 p-4 rounded-xl font-bold"></div>
+              <div id="m1-solution" class="hidden mt-4 bg-white border-2 border-stone-200 rounded-xl p-4">
+                <div class="text-xs font-black text-stone-400 uppercase tracking-widest mb-2">解題算式</div>
+                <p id="m1-solution-text" class="text-stone-700 leading-relaxed"></p>
+              </div>
+              <div class="mt-4 flex flex-wrap gap-2 justify-between items-center">
+                <button id="m1-show-solution" class="text-sm font-bold text-emerald-700 hover:underline">我想看算式步驟</button>
+                <button id="m1-next" class="hidden btn-game px-5 py-2.5 rounded-xl bg-emerald-500 text-white hover:bg-emerald-400">下一關 ➜</button>
+              </div>
+            </div>
+
+            <div id="m1-complete" class="hidden mt-5 bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-6 text-center pop">
+              <div class="text-4xl mb-2">🎉</div>
+              <h3 class="text-2xl font-black text-emerald-900 mb-2">任務一完成！</h3>
+              <p id="m1-complete-text" class="text-stone-700 mb-4"></p>
+              <div id="m1-stars-earned" class="text-3xl mb-4">⭐⭐⭐</div>
+              <div class="flex flex-wrap justify-center gap-3">
+                <button id="m1-retry" class="btn-game px-5 py-3 rounded-xl bg-white text-stone-700 hover:bg-stone-50">再挑戰一次</button>
+                <button id="m1-go-mission2" class="btn-game px-5 py-3 rounded-xl bg-emerald-500 text-white hover:bg-emerald-400">前往任務二 ➜</button>
+              </div>
+              <p id="m1-unlock-note" class="text-sm text-amber-700 mt-3 font-bold"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-6">
+          <div class="card p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="font-black text-stone-800">🧭 特務筆記</h3>
+              <button id="m1-notes-toggle" class="btn-game px-3 py-1.5 rounded-lg bg-sky-100 text-sky-800 text-xs">顯示筆記（-1❤️）</button>
+            </div>
+            <p id="m1-notes-locked" class="text-sm text-stone-500">需要提示時再打開筆記。先自己推理看看！<br><span class="text-rose-600 font-bold">規則：每次查看筆記會扣 1 顆愛心。</span></p>
+            <div id="m1-notes" class="hidden space-y-3 text-sm text-stone-600 mt-3">
+              <div class="bg-stone-50 rounded-lg p-3 border border-stone-100">
+                <div class="font-bold text-stone-800 mb-1">平行四邊形</div>
+                <div>面積 = 底 × 高</div>
+                <div class="text-emerald-700 font-bold">高 = 面積 ÷ 底</div>
+              </div>
+              <div class="bg-stone-50 rounded-lg p-3 border border-stone-100">
+                <div class="font-bold text-stone-800 mb-1">三角形</div>
+                <div>面積 = 底 × 高 ÷ 2</div>
+                <div class="text-emerald-700 font-bold">高 = 面積 × 2 ÷ 底</div>
+              </div>
+              <div class="bg-stone-50 rounded-lg p-3 border border-stone-100">
+                <div class="font-bold text-stone-800 mb-1">梯形</div>
+                <div>面積 = (上底 + 下底) × 高 ÷ 2</div>
+                <div class="text-emerald-700 font-bold">高 = 面積 × 2 ÷ (上底 + 下底)</div>
+              </div>
+            </div>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-black text-stone-800 mb-3">🎯 關卡規則</h3>
+            <ul class="text-sm text-stone-600 space-y-2">
+              <li>✅ 答對：得分 + 連擊加成</li>
+              <li>❌ 答錯：扣 1 顆愛心，可再試</li>
+              <li>🧭 查看特務筆記：扣 1 顆愛心</li>
+              <li>💡 看算式前要先輸入答案</li>
+              <li>🏁 5 關結束後結算星星</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mission 2 -->
+    <section id="screen-mission2" class="screen">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+          <div class="card p-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="pill bg-amber-100 text-amber-800">任務二</span>
+                  <span class="text-sm font-bold text-stone-500">校園設計所</span>
+                </div>
+                <h2 class="text-2xl font-black text-emerald-900">合約挑戰：打造理想校園</h2>
+                <p class="text-sm text-stone-500 mt-1">組合不同圖形與材質，完成符合條件的校園美化提案。</p>
+              </div>
+              <div class="flex gap-2 flex-wrap">
+                <div class="pill bg-stone-100 text-stone-700 border border-stone-200">目標 80-100 m²</div>
+                <div class="pill bg-stone-100 text-stone-700 border border-stone-200">預算 ≤ 25,000</div>
+              </div>
+            </div>
+
+            <div class="bg-gradient-to-r from-amber-50 to-emerald-50 border-2 border-amber-100 rounded-2xl p-4 mb-5">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="font-black text-stone-800">📜 設計合約（加分條件）</h3>
+                <span class="text-xs font-bold text-stone-500">完成越多，評級越高</span>
+              </div>
+              <div id="contract-list" class="grid sm:grid-cols-3 gap-2 text-sm">
+                <div id="c-area" class="rounded-lg px-3 py-2 bg-white/70 border border-stone-200">⬜ 總面積落在 80-100 m²</div>
+                <div id="c-budget" class="rounded-lg px-3 py-2 bg-white/70 border border-stone-200">⬜ 總花費不超過 25,000 元</div>
+                <div id="c-mix" class="rounded-lg px-3 py-2 bg-white/70 border border-stone-200">⬜ 至少使用 2 種圖形</div>
+              </div>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-5">
+              <div class="bg-stone-50 border-2 border-stone-200 rounded-2xl p-4 space-y-4">
+                <h3 class="font-black text-stone-800">🧱 新增一個區域</h3>
+                <div>
+                  <label class="block text-xs font-bold text-stone-500 mb-1">材質（單價）</label>
+                  <select id="m2-material" class="w-full p-2.5 border border-stone-200 rounded-lg bg-white">
+                    <option value="草皮" data-price="300" data-color="#86efac">🌿 草皮（300元/m²）</option>
+                    <option value="高級木地板" data-price="900" data-color="#fcd34d">🪵 高級木地板（900元/m²）</option>
+                    <option value="透水磚" data-price="550" data-color="#fca5a5">🧱 透水磚（550元/m²）</option>
+                    <option value="耐磨地墊" data-price="400" data-color="#93c5fd">🏃 耐磨地墊（400元/m²）</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-stone-500 mb-1">圖形</label>
+                  <select id="m2-shape" class="w-full p-2.5 border border-stone-200 rounded-lg bg-white">
+                    <option value="parallelogram">平行四邊形</option>
+                    <option value="triangle">三角形</option>
+                    <option value="trapezoid">梯形</option>
+                  </select>
+                </div>
+                <div id="m2-inputs" class="grid grid-cols-2 gap-3"></div>
+                <div class="bg-white border-2 border-stone-200 rounded-xl p-3">
+                  <div class="text-xs font-bold text-stone-400 mb-1">算式預覽</div>
+                  <div id="m2-preview" class="text-sm text-stone-700 font-medium">等待輸入數值...</div>
+                  <div id="m2-preview-result" class="mt-2 text-sm font-black text-emerald-700"></div>
+                </div>
+                <button id="m2-add" class="btn-game w-full py-3 rounded-xl bg-emerald-500 text-white hover:bg-emerald-400">＋ 放入校園區域</button>
+                <p id="m2-add-msg" class="text-sm font-bold hidden"></p>
+              </div>
+
+              <div class="bg-white border-2 border-stone-200 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="font-black text-stone-800">🗺️ 校園藍圖預覽</h3>
+                  <span class="text-xs text-stone-500">依面積比例顯示</span>
+                </div>
+                <div class="bg-sky-50 border-2 border-sky-100 rounded-xl p-3 min-h-[260px]">
+                  <div class="text-[10px] font-bold text-sky-700 mb-2">校園空地（目標 100 m²）</div>
+                  <div id="m2-blueprint" class="flex flex-wrap gap-2 items-start content-start min-h-[200px]">
+                    <div id="m2-blueprint-empty" class="w-full h-[200px] flex items-center justify-center text-stone-400 text-sm italic">還沒有區域，快開始設計吧！</div>
+                  </div>
+                </div>
+                <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
+                  <span class="pill bg-green-100 text-green-800">草皮</span>
+                  <span class="pill bg-yellow-100 text-yellow-800">木地板</span>
+                  <span class="pill bg-red-100 text-red-800">透水磚</span>
+                  <span class="pill bg-blue-100 text-blue-800">耐磨地墊</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-black text-stone-800 text-lg">📋 我的設計清單</h3>
+                <button id="m2-clear" class="text-sm text-red-500 font-bold hover:underline">清空重做</button>
+              </div>
+              <div class="overflow-x-auto rounded-xl border-2 border-stone-200 bg-white">
+                <table class="w-full text-sm">
+                  <thead class="bg-stone-50 text-stone-500">
+                    <tr>
+                      <th class="py-3 px-3 text-left">材質</th>
+                      <th class="py-3 px-3 text-left">形狀</th>
+                      <th class="py-3 px-3 text-left">尺寸(公尺)</th>
+                      <th class="py-3 px-3 text-right">面積</th>
+                      <th class="py-3 px-3 text-right">小計</th>
+                      <th class="py-3 px-3"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="m2-list"></tbody>
+                </table>
+                <div id="m2-empty" class="py-10 text-center text-stone-400 text-sm italic">目前尚未新增任何區域。</div>
+              </div>
+            </div>
+
+            <div class="mt-6 grid md:grid-cols-3 gap-4">
+              <div class="stat-card p-4 bg-stone-900 text-white">
+                <div class="text-xs text-stone-400 font-bold uppercase tracking-widest">總面積</div>
+                <div id="m2-total-area" class="text-3xl font-black mt-1">0.0 <span class="text-sm font-normal text-stone-400">m²</span></div>
+                <div id="m2-area-status" class="text-xs font-bold mt-2 text-red-300">還差 80.0 m²</div>
+              </div>
+              <div class="stat-card p-4 bg-emerald-50">
+                <div class="text-xs text-emerald-700 font-bold uppercase tracking-widest">總花費</div>
+                <div id="m2-total-cost" class="text-3xl font-black mt-1 text-emerald-900">0 <span class="text-sm font-normal text-emerald-700">元</span></div>
+                <div class="mt-2 w-full h-3 bg-emerald-200 rounded-full overflow-hidden border border-emerald-100">
+                  <div id="m2-budget-bar" class="h-full bg-emerald-600 progress-fill" style="width:0%"></div>
+                </div>
+                <div id="m2-budget-status" class="text-xs font-bold mt-2 text-emerald-700">剩餘 25,000 元</div>
+              </div>
+              <div class="stat-card p-4 bg-amber-50 flex flex-col justify-between">
+                <div>
+                  <div class="text-xs text-amber-700 font-bold uppercase tracking-widest">提案評級</div>
+                  <div id="m2-rank" class="text-3xl font-black mt-1 text-amber-900">尚未提交</div>
+                </div>
+                <button id="m2-submit" class="btn-game mt-3 w-full py-2.5 rounded-xl bg-amber-400 text-amber-950 hover:bg-amber-300">📤 提交設計提案</button>
+              </div>
+            </div>
+            <div id="m2-result" class="hidden mt-5 rounded-2xl p-5 border-2 pop"></div>
+          </div>
+        </div>
+
+        <div class="space-y-6">
+          <div class="card p-5">
+            <h3 class="font-black text-stone-800 mb-3">💡 設計師小技巧</h3>
+            <ul class="text-sm text-stone-600 space-y-2">
+              <li>先用大面積圖形快速接近 80 m²。</li>
+              <li>用小面積三角形微調，避免超過 100 m²。</li>
+              <li>高級木地板很貴，混搭材質更容易控制預算。</li>
+              <li>提交前檢查三個合約條件是否都亮綠燈。</li>
+            </ul>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-black text-stone-800 mb-3">🏅 評級方式</h3>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between"><span>S 級</span><span class="font-bold text-emerald-700">3 條件全達成 + 預算漂亮</span></div>
+              <div class="flex justify-between"><span>A 級</span><span class="font-bold text-sky-700">3 條件全達成</span></div>
+              <div class="flex justify-between"><span>B 級</span><span class="font-bold text-amber-700">達成 2 條件</span></div>
+              <div class="flex justify-between"><span>C 級</span><span class="font-bold text-stone-500">還需調整</span></div>
+            </div>
+          </div>
+          <div class="card p-5 bg-emerald-50 border-emerald-100">
+            <h3 class="font-black text-emerald-900 mb-2">🎮 遊戲目標</h3>
+            <p class="text-sm text-emerald-800">拿到任務一星星並完成任務二 S/A 評級，你就是「校園面積大師」！</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="relative z-10 max-w-6xl mx-auto px-4 pb-8 text-center text-xs text-stone-600 font-bold">
+    面積特務：校園改造任務 ｜ 由原版「面積進階挑戰」改造成遊戲化版本
+  </footer>
+
+  <script>
+    const state = {
+      score: 0, stars: 0, mission2Unlocked: false, m1Best: 0, m2Best: 0,
+      m1: { level: 0, total: 5, hearts: 3, combo: 1, correct: 0, answered: false, current: null, finished: false },
+      m2: { items: [] }
+    };
+    const $ = (id) => document.getElementById(id);
+
+    function showScreen(name) {
+      if (name === 'mission2' && !state.mission2Unlocked) { pulseNavLock(); return; }
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const el = $(`screen-${name}`);
+      if (el) el.classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.screen === name));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (name === 'mission1' && !state.m1.current && !state.m1.finished) generateM1();
+      if (name === 'mission2') { renderM2(); updateM2Preview(); }
+      syncMap();
+    }
+    function pulseNavLock() {
+      const btn = $('nav-mission2');
+      btn.classList.add('shake'); setTimeout(() => btn.classList.remove('shake'), 400);
+      showToast('先在任務一拿到 3 顆星以上，才能解鎖任務二！', 'warn');
+    }
+    let toastTimer;
+    function showToast(msg, type='info') {
+      let t = $('toast');
+      if (!t) { t = document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
+      t.textContent = msg;
+      t.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] px-4 py-3 rounded-xl font-bold text-sm shadow-lg max-w-[90vw] text-center ' +
+        (type==='warn' ? 'bg-amber-100 text-amber-900 border border-amber-200' : type==='good' ? 'bg-emerald-100 text-emerald-900 border border-emerald-200' : 'bg-stone-800 text-white');
+      t.style.display='block'; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.style.display='none';},2200);
+    }
+    function syncMap() {
+      const n1=$('map-node-1'), n2=$('map-node-2'), line=$('map-line'), label=$('map-label'), hero=$('hero-text');
+      if (!n1) return;
+      const onM2 = $('screen-mission2').classList.contains('active');
+      if (state.mission2Unlocked) {
+        n1.className='map-node done'; n1.textContent='✓';
+        line.className='map-line done';
+        n2.className='map-node ' + (onM2 ? 'current' : 'done');
+        n2.textContent = onM2 ? '2' : '✓';
+        label.textContent = onM2 ? '目前進度：設計任務二' : '任務二已解鎖！';
+        hero.innerHTML = '太棒了特務！<span class="text-emerald-700">任務二已解鎖</span>，現在去設計你的夢想校園吧！';
+      } else {
+        n1.className='map-node current'; n1.textContent='1';
+        line.className='map-line'; n2.className='map-node lock'; n2.textContent='2';
+        label.textContent='目前進度：挑戰任務一';
+        hero.innerHTML='特務，新人報到！先完成 <span class="text-emerald-700">5 道面積密碼</span>，才能取得校園改造資格。';
+      }
+    }
+    function updateHUD() {
+      $('hud-score').textContent = state.score;
+      $('hud-stars').textContent = state.stars;
+      let rank = '見習特務';
+      if (state.stars >= 6 || state.score >= 1200) rank = '校園面積大師';
+      else if (state.stars >= 4 || state.score >= 700) rank = '資深特務';
+      else if (state.stars >= 2 || state.score >= 300) rank = '實習特務';
+      $('hud-rank').textContent = rank;
+      const nav2 = $('nav-mission2');
+      if (state.mission2Unlocked) { nav2.classList.remove('locked'); nav2.textContent='🏗️ 任務二：校園設計所'; }
+      else { nav2.classList.add('locked'); nav2.textContent='🏗️ 任務二：校園設計所 🔒'; }
+      syncMap();
+    }
+    function addScore(p){ state.score += p; updateHUD(); }
+    function addStars(n){ state.stars += n; updateHUD(); }
+    function confettiBurst(count=60){
+      const root=$('confetti-root'); const colors=['#34d399','#fbbf24','#60a5fa','#f87171','#a78bfa','#f472b6'];
+      for(let i=0;i<count;i++){ const d=document.createElement('div'); d.className='confetti'; d.style.left=Math.random()*100+'vw'; d.style.background=colors[Math.floor(Math.random()*colors.length)]; d.style.animationDuration=(2+Math.random()*2)+'s'; d.style.opacity=(0.7+Math.random()*0.3).toFixed(2); d.style.width=(6+Math.random()*8)+'px'; d.style.height=(8+Math.random()*10)+'px'; root.appendChild(d); setTimeout(()=>d.remove(),4200); }
+    }
+
+    function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+    function m1Config(i){
+      const c=[
+        {name:'第 1 關 / 5', diff:'入門', type:'parallelogram', rangeB:[6,12], rangeH:[4,9], reward:100},
+        {name:'第 2 關 / 5', diff:'入門', type:'parallelogram', rangeB:[8,15], rangeH:[5,12], reward:100},
+        {name:'第 3 關 / 5', diff:'進階', type:'triangle', rangeB:[6,14], rangeH:[4,12], reward:120},
+        {name:'第 4 關 / 5', diff:'進階', type:'triangle', rangeB:[10,18], rangeH:[6,14], reward:130},
+        {name:'第 5 關 / 5', diff:'高手', type:'trapezoid', rangeB:[4,12], rangeH:[4,10], reward:150}
+      ]; return c[i];
+    }
+    function generateM1(){
+      const m=state.m1; if(m.level>=m.total){ finishM1(); return; }
+      const cfg=m1Config(m.level); let q={type:cfg.type,reward:cfg.reward,diff:cfg.diff,name:cfg.name};
+      if(cfg.type==='trapezoid'){
+        const a=randInt(cfg.rangeB[0],cfg.rangeB[1]); const b=randInt(cfg.rangeB[0]+2,cfg.rangeB[1]+4); const h=randInt(cfg.rangeH[0],cfg.rangeH[1]);
+        const area=((a+b)*h)/2; if(!Number.isInteger(area)) return generateM1();
+        q={...q,a,b,h,area,knownLabel:'已知上底 / 下底',knownText:`${a} / ${b}`,answer:h,answerLabel:'請輸入推算出的「高」(公分)'};
+      } else {
+        const base=randInt(cfg.rangeB[0],cfg.rangeB[1]); const height=randInt(cfg.rangeH[0],cfg.rangeH[1]);
+        const area = cfg.type==='triangle' ? (base*height/2) : (base*height); if(!Number.isInteger(area)) return generateM1();
+        q={...q,base,height,area,knownLabel:'已知底',knownText:`${base}`,answer:height,answerLabel:'請輸入推算出的「高」(公分)'};
+      }
+      m.current=q; m.answered=false; renderM1();
+    }
+    function hintFor(q){
+      if(q.type==='parallelogram') return '平行四邊形：面積 = 底 × 高，所以 高 = 面積 ÷ 底。';
+      if(q.type==='triangle') return '三角形：面積 = 底 × 高 ÷ 2，所以 高 = 面積 × 2 ÷ 底。';
+      return '梯形：面積 = (上底 + 下底) × 高 ÷ 2，所以 高 = 面積 × 2 ÷ (上底 + 下底)。';
+    }
+    function renderHearts(){ $('m1-hearts').querySelectorAll('.heart').forEach((h,i)=>h.classList.toggle('lost', i>=state.m1.hearts)); }
+    function renderM1(){
+      const m=state.m1, q=m.current; if(!q) return;
+      $('m1-level-name').textContent=q.name;
+      $('m1-difficulty').textContent=q.diff;
+      $('m1-difficulty').className='pill ' + (q.diff==='入門' ? 'bg-sky-100 text-sky-800' : q.diff==='進階' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+      $('m1-shape-pill').textContent = q.type==='triangle'?'三角形':q.type==='parallelogram'?'平行四邊形':'梯形';
+      $('m1-reward').textContent=`本關獎勵：+${q.reward}（連擊加成另計）`;
+      $('m1-type').textContent=$('m1-shape-pill').textContent;
+      $('m1-area').textContent=q.area; $('m1-known-label').textContent=q.knownLabel; $('m1-known').textContent=q.knownText;
+      $('m1-answer-label').textContent=q.answerLabel; $('m1-answer').value=''; $('m1-answer').disabled=false; $('m1-submit').disabled=false;
+      $('m1-feedback').className='hidden mt-4 p-4 rounded-xl font-bold'; $('m1-feedback').textContent='';
+      $('m1-solution').classList.add('hidden'); $('m1-next').classList.add('hidden'); $('m1-hint').classList.add('hidden'); $('m1-hint').textContent=hintFor(q);
+      $('m1-progress-text').textContent=`${m.level} / ${m.total}`; $('m1-progress').style.width=`${(m.level/m.total)*100}%`;
+      renderHearts(); $('m1-combo').textContent=`x${m.combo}`;
+      document.querySelectorAll('[data-node]').forEach(n=>{ const lv=Number(n.dataset.node); const done=lv<=m.level; const current=lv===m.level+1; n.className='map-node '+(done?'done':current?'current':'lock'); n.textContent=done?'✓':String(lv); });
+      document.querySelectorAll('[data-line]').forEach(l=>{ const lv=Number(l.dataset.line); l.className='map-line '+(lv<=m.level?'done':''); });
+      syncMap(); drawM1(q);
+      const card=$('m1-card'); card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+    }
+    function drawM1(q){
+      const canvas=$('m1-canvas'), ctx=canvas.getContext('2d'), W=canvas.width, H=canvas.height;
+      ctx.clearRect(0,0,W,H);
+      ctx.save(); ctx.strokeStyle='#eef2f7'; ctx.lineWidth=1;
+      for(let x=0;x<W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+      for(let y=0;y<H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+      ctx.restore();
+      ctx.lineWidth=3; ctx.strokeStyle='#065f46'; ctx.fillStyle=q.type==='triangle'?'#eff6ff':q.type==='trapezoid'?'#fff7ed':'#ecfdf5';
+      const label=(t,x,y,c='#1f2937')=>{ctx.fillStyle=c;ctx.font='bold 16px "Noto Sans TC", Arial';ctx.fillText(t,x,y);};
+      if(q.type==='triangle'){
+        const scale=Math.min(180/q.base,130/q.height,12); const bw=q.base*scale, bh=q.height*scale; const x=(W-bw)/2, y=(H-bh)/2+15;
+        ctx.beginPath(); ctx.moveTo(x+bw*0.55,y); ctx.lineTo(x+bw,y+bh); ctx.lineTo(x,y+bh); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const hx=x+bw*0.55; ctx.setLineDash([6,4]); ctx.strokeStyle='#64748b'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(hx,y); ctx.lineTo(hx,y+bh); ctx.stroke(); ctx.setLineDash([]);
+        label(`底 ${q.base}`, x+bw/2-18, y+bh+22); label(`高 ?`, hx+8, y+bh/2); label(`面積 ${q.area}`, 18, 30, '#0f766e');
+      } else if(q.type==='parallelogram'){
+        const scale=Math.min(180/q.base,120/q.height,12); const bw=q.base*scale, bh=q.height*scale; const offset=Math.min(40,bw*0.25); const x=(W-bw-offset)/2, y=(H-bh)/2+10;
+        ctx.beginPath(); ctx.moveTo(x+offset,y); ctx.lineTo(x+offset+bw,y); ctx.lineTo(x+bw,y+bh); ctx.lineTo(x,y+bh); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([6,4]); ctx.strokeStyle='#64748b'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x+offset,y); ctx.lineTo(x+offset,y+bh); ctx.stroke(); ctx.setLineDash([]);
+        label(`底 ${q.base}`, x+bw/2-10, y+bh+22); label(`高 ?`, x+offset+8, y+bh/2); label(`面積 ${q.area}`, 18, 30, '#0f766e');
+      } else {
+        const scale=Math.min(210/Math.max(q.a,q.b),120/q.h,12); const tw=q.a*scale,bw=q.b*scale,bh=q.h*scale; const x=(W-bw)/2,y=(H-bh)/2+10; const offset=(bw-tw)/2;
+        ctx.beginPath(); ctx.moveTo(x+offset,y); ctx.lineTo(x+offset+tw,y); ctx.lineTo(x+bw,y+bh); ctx.lineTo(x,y+bh); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const hx=x+offset; ctx.setLineDash([6,4]); ctx.strokeStyle='#64748b'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(hx,y); ctx.lineTo(hx,y+bh); ctx.stroke(); ctx.setLineDash([]);
+        label(`上底 ${q.a}`, x+offset+tw/2-22, y-8); label(`下底 ${q.b}`, x+bw/2-22, y+bh+22); label(`高 ?`, hx+8, y+bh/2); label(`面積 ${q.area}`, 18, 30, '#0f766e');
+      }
+    }
+    function submitM1(){
+      const m=state.m1; if(!m.current||m.finished) return;
+      const raw=$('m1-answer').value.trim(); const fb=$('m1-feedback');
+      if(raw===''){ fb.className='mt-4 p-4 rounded-xl font-bold bg-amber-100 text-amber-800'; fb.textContent='先輸入你的答案再解鎖喔！'; return; }
+      const ans=Number(raw);
+      if(ans===m.current.answer){
+        m.answered=true; const gained=m.current.reward + (m.combo-1)*20; addScore(gained); m.correct+=1;
+        fb.className='mt-4 p-4 rounded-xl font-bold bg-emerald-100 text-emerald-800 pop';
+        fb.textContent=`✅ 密碼正確！+${gained} 分${m.combo>1?'（含連擊加成）':''}`;
+        m.combo=Math.min(m.combo+1,4); $('m1-combo').textContent=`x${m.combo}`; $('m1-submit').disabled=true; $('m1-answer').disabled=true; $('m1-next').classList.remove('hidden'); showToast(`答對了！+${gained} 分`,'good');
+      } else {
+        m.hearts-=1; m.combo=1; renderHearts(); $('m1-combo').textContent=`x${m.combo}`;
+        fb.className='mt-4 p-4 rounded-xl font-bold bg-red-100 text-red-700 shake';
+        fb.textContent = m.hearts>0 ? `❌ 密碼錯誤，再想想！你還剩 ${m.hearts} 顆愛心。提示：先確認要乘回來還是除回去。` : '❌ 密碼錯誤，愛心用完了！這題先看算式，準備結算。';
+        if(m.hearts<=0){ m.answered=true; $('m1-submit').disabled=true; $('m1-answer').disabled=true; $('m1-next').classList.remove('hidden'); $('m1-next').textContent='查看結算 →'; revealM1Solution(true); }
+      }
+    }
+    function revealM1Solution(force=false){
+      const q=state.m1.current; const raw=$('m1-answer').value.trim(); const fb=$('m1-feedback');
+      if(!force && raw===''){ fb.className='mt-4 p-4 rounded-xl font-bold bg-amber-100 text-amber-800'; fb.textContent='⚠️ 先輸入你的答案，才能查看算式步驟喔！'; return; }
+      const box=$('m1-solution'), t=$('m1-solution-text');
+      if(q.type==='parallelogram') t.innerHTML=`1. 平行四邊形面積 = 底 × 高<br>2. 逆向推理：高 = 面積 ÷ 底<br>3. 算式：<b>${q.area} ÷ ${q.base} = ${q.answer}</b>（公分）`;
+      else if(q.type==='triangle') t.innerHTML=`1. 三角形面積 = 底 × 高 ÷ 2<br>2. 逆向推理：先把面積 × 2，還原成「底 × 高」<br>3. ${q.area} × 2 = ${q.area*2}<br>4. 算式：<b>${q.area*2} ÷ ${q.base} = ${q.answer}</b>（公分）`;
+      else { const sum=q.a+q.b; t.innerHTML=`1. 梯形面積 = (上底 + 下底) × 高 ÷ 2<br>2. 逆向推理：先把面積 × 2，再除以「上底＋下底」<br>3. ${q.area} × 2 = ${q.area*2}，(${q.a} + ${q.b}) = ${sum}<br>4. 算式：<b>${q.area*2} ÷ ${sum} = ${q.answer}</b>（公分）`; }
+      box.classList.remove('hidden');
+    }
+    function nextM1(){
+      const m=state.m1; if(!m.answered){ showToast('先完成這一關再前進喔！','warn'); return; }
+      m.level += 1; $('m1-progress-text').textContent=`${Math.min(m.level,m.total)} / ${m.total}`; $('m1-progress').style.width=`${(Math.min(m.level,m.total)/m.total)*100}%`;
+      if(m.level>=m.total || m.hearts<=0) finishM1(); else generateM1();
+    }
+    function finishM1(){
+      const m=state.m1; m.finished=true;
+      document.querySelectorAll('[data-node]').forEach(n=>{ n.className='map-node done'; n.textContent='✓'; });
+      document.querySelectorAll('[data-line]').forEach(l=>{ l.className='map-line done'; });
+      $('m1-next').classList.add('hidden');
+      const correct=m.correct; let earnedStars=0;
+      if(correct>=5) earnedStars=3; else if(correct>=4) earnedStars=3; else if(correct>=3) earnedStars=2; else if(correct>=2) earnedStars=1; else earnedStars=0;
+      if(!state.m1Best || earnedStars>state.m1Best){ state.stars += (earnedStars - (state.m1Best||0)); state.m1Best = earnedStars; }
+      updateHUD();
+      $('m1-complete').classList.remove('hidden');
+      $('m1-stars-earned').textContent = earnedStars===0 ? '☆☆☆' : '⭐'.repeat(earnedStars) + '☆'.repeat(3-earnedStars);
+      $('m1-complete-text').textContent = `你答對 ${correct} / ${m.total} 題，獲得 ${earnedStars} 顆星！本次分數累積：${state.score}。`;
+      if(state.m1Best>=3){ state.mission2Unlocked=true; updateHUD(); $('m1-unlock-note').textContent='🔓 任務二已解鎖：你可以進入校園設計所！'; $('m1-go-mission2').disabled=false; $('m1-go-mission2').classList.remove('opacity-50','cursor-not-allowed'); confettiBurst(80); }
+      else { $('m1-unlock-note').textContent='還差一點點！拿到 3 顆星（至少答對 4 題）即可解鎖任務二。'; $('m1-go-mission2').disabled=false; }
+    }
+    function resetM1(){
+      state.m1={level:0,total:5,hearts:3,combo:1,correct:0,answered:false,current:null,finished:false};
+      $('m1-complete').classList.add('hidden');
+      $('m1-next').textContent='下一關 ➜';
+      $('m1-notes').classList.add('hidden');
+      $('m1-notes-locked').classList.remove('hidden');
+      $('m1-notes-toggle').textContent='顯示筆記（-1❤️）';
+      generateM1();
+    }
+
+    function m2ShapeLabel(v){ return v==='triangle'?'三角形':v==='parallelogram'?'平行四邊形':'梯形'; }
+    function renderM2Inputs(){
+      const shape=$('m2-shape').value; let html='';
+      if(shape==='parallelogram' || shape==='triangle'){
+        html = `<div><label class="block text-xs font-bold text-stone-500 mb-1">底 (m)</label><input type="number" id="m2-v1" class="m2-input w-full p-2 border border-stone-200 rounded-lg" min="0" step="0.5" value="10"></div>
+                <div><label class="block text-xs font-bold text-stone-500 mb-1">高 (m)</label><input type="number" id="m2-v2" class="m2-input w-full p-2 border border-stone-200 rounded-lg" min="0" step="0.5" value="6"></div>`;
+      } else {
+        html = `<div><label class="block text-xs font-bold text-stone-500 mb-1">上底 (m)</label><input type="number" id="m2-v1" class="m2-input w-full p-2 border border-stone-200 rounded-lg" min="0" step="0.5" value="6"></div>
+                <div><label class="block text-xs font-bold text-stone-500 mb-1">下底 (m)</label><input type="number" id="m2-v2" class="m2-input w-full p-2 border border-stone-200 rounded-lg" min="0" step="0.5" value="10"></div>
+                <div class="col-span-2"><label class="block text-xs font-bold text-stone-500 mb-1">高 (m)</label><input type="number" id="m2-v3" class="m2-input w-full p-2 border border-stone-200 rounded-lg" min="0" step="0.5" value="4"></div>`;
+      }
+      $('m2-inputs').innerHTML = html;
+      document.querySelectorAll('.m2-input').forEach(i=>i.addEventListener('input', updateM2Preview));
+      updateM2Preview();
+    }
+    function calcM2(){
+      const shape=$('m2-shape').value; const v1=parseFloat($('m2-v1')?.value)||0; const v2=parseFloat($('m2-v2')?.value)||0; const v3=parseFloat($('m2-v3')?.value)||0;
+      let area=0, formula='';
+      if(shape==='parallelogram'){ area=v1*v2; formula=`${v1} × ${v2} = ${area.toFixed(1)} m²`; }
+      else if(shape==='triangle'){ area=(v1*v2)/2; formula=`(${v1} × ${v2}) ÷ 2 = ${area.toFixed(1)} m²`; }
+      else { area=((v1+v2)*v3)/2; formula=`(${v1} + ${v2}) × ${v3} ÷ 2 = ${area.toFixed(1)} m²`; }
+      const price=parseInt($('m2-material').selectedOptions[0].dataset.price); const cost=area*price;
+      return {shape,v1,v2,v3,area,formula,cost,price};
+    }
+    function updateM2Preview(){ const c=calcM2(); $('m2-preview').textContent=c.formula; $('m2-preview-result').textContent = c.area>0 ? `面積 ${c.area.toFixed(1)} m²，費用 ${Math.round(c.cost).toLocaleString()} 元` : '請輸入大於 0 的數值'; return c; }
+    function addM2Item(){
+      const c=calcM2(); const msg=$('m2-add-msg');
+      if(c.area<=0){ msg.className='text-sm font-bold text-red-600'; msg.textContent='面積必須大於 0 才能加入喔！'; msg.classList.remove('hidden'); return; }
+      const material=$('m2-material').value; const color=$('m2-material').selectedOptions[0].dataset.color;
+      state.m2.items.push({id:Date.now()+Math.random(), material, color, price:c.price, shape:c.shape, shapeName:m2ShapeLabel(c.shape), v1:c.v1, v2:c.v2, v3:c.v3, area:c.area, cost:c.cost});
+      msg.className='text-sm font-bold text-emerald-700'; msg.textContent=`已加入：${material} ${m2ShapeLabel(c.shape)} ${c.area.toFixed(1)} m²`; msg.classList.remove('hidden');
+      renderM2(); showToast('已加入設計清單！','good');
+    }
+    function removeM2Item(id){ state.m2.items = state.m2.items.filter(i=>i.id!==id); renderM2(); }
+    function clearM2(){ state.m2.items=[]; $('m2-result').classList.add('hidden'); renderM2(); }
+    function setContract(id, ok, text){ const el=$(id); el.textContent=(ok?'✅ ':'⬜ ')+text; el.className='rounded-lg px-3 py-2 border ' + (ok ? 'bg-emerald-100 border-emerald-200 text-emerald-800 font-bold' : 'bg-white/70 border-stone-200 text-stone-600'); }
+    function renderBlueprint(items,totalArea){
+      const bp=$('m2-blueprint'); bp.innerHTML='';
+      if(items.length===0){ bp.innerHTML='<div class="w-full h-[200px] flex items-center justify-center text-stone-400 text-sm italic">還沒有區域，快開始設計吧！</div>'; return; }
+      items.forEach(item=>{ const pct=Math.max(8, Math.min(100, (item.area/100)*100)); const block=document.createElement('div'); block.className='zone-block'; block.style.background=item.color; block.style.width=`calc(${pct}% - 4px)`; block.style.minWidth='72px'; block.title=`${item.material} ${item.shapeName} ${item.area.toFixed(1)}m²`; block.textContent=`${item.shapeName} ${item.area.toFixed(1)}m²`; bp.appendChild(block); });
+      const marker=document.createElement('div'); marker.className='w-full mt-2 text-[11px] text-stone-500 font-bold'; marker.innerHTML=`已使用面積：${totalArea.toFixed(1)} / 100 m²（${Math.min(150,(totalArea/100)*100).toFixed(0)}%）`; bp.appendChild(marker);
+    }
+    function renderM2(){
+      const list=$('m2-list'); list.innerHTML=''; const items=state.m2.items; $('m2-empty').classList.toggle('hidden', items.length>0);
+      let totalArea=0,totalCost=0;
+      items.forEach(item=>{ totalArea+=item.area; totalCost+=item.cost; const dims=item.shape==='trapezoid'?`上底${item.v1} / 下底${item.v2} / 高${item.v3}`:`底${item.v1} / 高${item.v2}`; const tr=document.createElement('tr'); tr.className='border-t border-stone-100 hover:bg-stone-50'; tr.innerHTML=`<td class="py-3 px-3 font-bold text-stone-700">${item.material}</td><td class="py-3 px-3 text-stone-500">${item.shapeName}</td><td class="py-3 px-3 text-stone-500 text-xs">${dims}</td><td class="py-3 px-3 text-right font-mono font-bold">${item.area.toFixed(1)}</td><td class="py-3 px-3 text-right font-black text-emerald-700">${Math.round(item.cost).toLocaleString()}</td><td class="py-3 px-3 text-right"><button class="text-stone-300 hover:text-red-500 font-bold px-2" data-del="${item.id}">✕</button></td>`; list.appendChild(tr); });
+      list.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click', ()=>removeM2Item(Number(btn.dataset.del))));
+      $('m2-total-area').innerHTML = `${totalArea.toFixed(1)} <span class="text-sm font-normal text-stone-400">m²</span>`;
+      $('m2-total-cost').innerHTML = `${Math.round(totalCost).toLocaleString()} <span class="text-sm font-normal text-emerald-700">元</span>`;
+      const areaStatus=$('m2-area-status');
+      if(totalArea===0){ areaStatus.textContent='還差 80.0 m²'; areaStatus.className='text-xs font-bold mt-2 text-red-300'; }
+      else if(totalArea<80){ areaStatus.textContent=`還差 ${(80-totalArea).toFixed(1)} m²（目標 80-100）`; areaStatus.className='text-xs font-bold mt-2 text-amber-300'; }
+      else if(totalArea<=100){ areaStatus.textContent='✅ 面積達標（80-100 m²）'; areaStatus.className='text-xs font-bold mt-2 text-emerald-300'; }
+      else { areaStatus.textContent=`⚠️ 超出 ${(totalArea-100).toFixed(1)} m²，請縮小`; areaStatus.className='text-xs font-bold mt-2 text-amber-300'; }
+      const pct=Math.min((totalCost/25000)*100,100); const bar=$('m2-budget-bar'); bar.style.width=pct+'%';
+      if(totalCost>25000){ bar.className='h-full bg-red-500 progress-fill'; $('m2-budget-status').textContent=`超支 ${(totalCost-25000).toLocaleString()} 元`; $('m2-budget-status').className='text-xs font-bold mt-2 text-red-600'; }
+      else { bar.className='h-full bg-emerald-600 progress-fill'; $('m2-budget-status').textContent=`剩餘 ${(25000-totalCost).toLocaleString()} 元`; $('m2-budget-status').className='text-xs font-bold mt-2 text-emerald-700'; }
+      const areaOk=totalArea>=80 && totalArea<=100; const budgetOk=totalCost<=25000 && totalArea>0; const shapes=new Set(items.map(i=>i.shape)); const mixOk=shapes.size>=2;
+      setContract('c-area', areaOk, '總面積落在 80-100 m²'); setContract('c-budget', budgetOk, '總花費不超過 25,000 元'); setContract('c-mix', mixOk, '至少使用 2 種圖形');
+      renderBlueprint(items,totalArea);
+    }
+    function submitM2(){
+      const items=state.m2.items; const result=$('m2-result');
+      if(items.length===0){ result.className='mt-5 rounded-2xl p-5 border-2 bg-amber-50 border-amber-200 text-amber-900 pop'; result.innerHTML='<b>還沒有設計內容。</b> 請先加入至少一個區域再提交。'; result.classList.remove('hidden'); return; }
+      const totalArea=items.reduce((s,i)=>s+i.area,0); const totalCost=items.reduce((s,i)=>s+i.cost,0);
+      const areaOk=totalArea>=80 && totalArea<=100; const budgetOk=totalCost<=25000; const shapes=new Set(items.map(i=>i.shape)); const mixOk=shapes.size>=2; const materials=new Set(items.map(i=>i.material)); const matMix=materials.size>=2;
+      const scoreCount=[areaOk,budgetOk,mixOk].filter(Boolean).length;
+      let grade='C', gradeColor='bg-stone-100 border-stone-200 text-stone-800';
+      if(scoreCount===3 && totalCost<=22000){ grade='S'; gradeColor='bg-emerald-50 border-emerald-200 text-emerald-900'; }
+      else if(scoreCount===3){ grade='A'; gradeColor='bg-sky-50 border-sky-200 text-sky-900'; }
+      else if(scoreCount===2){ grade='B'; gradeColor='bg-amber-50 border-amber-200 text-amber-900'; }
+      $('m2-rank').textContent = grade + ' 級';
+      const gradeRank={C:0,B:1,A:2,S:3}; const prev=state.m2Best||0;
+      if(gradeRank[grade] > prev){ const bonusStars=gradeRank[grade]-prev; const bonusScore=bonusStars*150 + (matMix?50:0); addStars(bonusStars); addScore(bonusScore); state.m2Best=gradeRank[grade]; if(grade==='S'||grade==='A') confettiBurst(100); showToast(`提案評級 ${grade}！獲得加分`,'good'); }
+      const tips=[]; if(!areaOk) tips.push(totalArea<80?`面積還差 ${(80-totalArea).toFixed(1)} m²。`:`面積超出 ${(totalArea-100).toFixed(1)} m²，請刪減一些區域。`);
+      if(!budgetOk) tips.push(`預算超支 ${(totalCost-25000).toLocaleString()} 元，可改用較便宜材質或縮小面積。`);
+      if(!mixOk) tips.push('再加入不同圖形（例如三角形或梯形）可拿到合約加分。');
+      if(areaOk && budgetOk && mixOk && !matMix) tips.push('加分建議：嘗試混搭 2 種以上材質，讓設計更有層次。');
+      if(tips.length===0) tips.push('太棒了！你的設計同時符合面積、預算與圖形多樣性，這就是高效率提案。');
+      result.className=`mt-5 rounded-2xl p-5 border-2 pop ${gradeColor}`;
+      result.innerHTML=`<div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-sm font-bold opacity-80">提案審核結果</div><div class="text-3xl font-black mt-1">評級 ${grade}</div></div><div class="text-right text-sm"><div>總面積：<b>${totalArea.toFixed(1)} m²</b></div><div>總花費：<b>${Math.round(totalCost).toLocaleString()} 元</b></div><div>圖形種類：<b>${shapes.size}</b> ／ 材質種類：<b>${materials.size}</b></div></div></div><div class="mt-4 grid sm:grid-cols-3 gap-2 text-sm"><div class="rounded-lg px-3 py-2 ${areaOk?'bg-white/70':'bg-red-100/70'}">${areaOk?'✅':'❌'} 面積目標</div><div class="rounded-lg px-3 py-2 ${budgetOk?'bg-white/70':'bg-red-100/70'}">${budgetOk?'✅':'❌'} 預算控制</div><div class="rounded-lg px-3 py-2 ${mixOk?'bg-white/70':'bg-red-100/70'}">${mixOk?'✅':'❌'} 圖形多樣性</div></div><div class="mt-4 text-sm leading-relaxed"><b>回饋：</b>${tips.join(' ')}</div>`;
+      result.classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn=>btn.addEventListener('click', ()=>showScreen(btn.dataset.screen)));
+    $('m1-submit').addEventListener('click', submitM1);
+    $('m1-next').addEventListener('click', nextM1);
+    $('m1-show-solution').addEventListener('click', ()=>revealM1Solution(false));
+    $('m1-toggle-hint').addEventListener('click', ()=>$('m1-hint').classList.toggle('hidden'));
+    $('m1-notes-toggle').addEventListener('click', ()=>{
+      const notes = $('m1-notes');
+      const locked = $('m1-notes-locked');
+      const btn = $('m1-notes-toggle');
+      const willShow = notes.classList.contains('hidden');
+      if (willShow) {
+        if (state.m1.finished) { showToast('任務已結算，這次不用再扣愛心囉。', 'info'); }
+        else {
+          if (state.m1.hearts <= 0) { showToast('愛心不足，無法查看特務筆記！', 'warn'); return; }
+          state.m1.hearts -= 1;
+          renderHearts();
+          showToast('查看特務筆記，扣 1 顆愛心。', 'warn');
+          if (state.m1.hearts <= 0) {
+            const fb = $('m1-feedback');
+            fb.className = 'mt-4 p-4 rounded-xl font-bold bg-amber-100 text-amber-800';
+            fb.textContent = '⚠️ 愛心已用完！你還可以作答這一關，但答錯就會直接結算。';
+          }
+        }
+        notes.classList.remove('hidden');
+        locked.classList.add('hidden');
+        btn.textContent = '隱藏筆記';
+      } else {
+        notes.classList.add('hidden');
+        locked.classList.remove('hidden');
+        btn.textContent = '顯示筆記（-1❤️）';
+      }
+    });
+    $('m1-retry').addEventListener('click', ()=>{ resetM1(); showScreen('mission1'); });
+    $('m1-go-mission2').addEventListener('click', ()=>{ if(!state.mission2Unlocked){ showToast('先拿到 3 顆星才能解鎖任務二！','warn'); return; } showScreen('mission2'); });
+    $('m1-answer').addEventListener('keydown', (e)=>{ if(e.key==='Enter') submitM1(); });
+    $('m2-shape').addEventListener('change', renderM2Inputs);
+    $('m2-material').addEventListener('change', updateM2Preview);
+    $('m2-add').addEventListener('click', addM2Item);
+    $('m2-clear').addEventListener('click', clearM2);
+    $('m2-submit').addEventListener('click', submitM2);
+
+    updateHUD(); generateM1(); renderM2Inputs(); renderM2();
+  </script>
+</body>
+</html>
